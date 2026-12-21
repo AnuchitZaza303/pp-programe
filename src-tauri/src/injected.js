@@ -440,8 +440,8 @@
                             } else if (!res.updateAvailable) {
                                 showToast('คุณใช้เวอร์ชันล่าสุดแล้ว (#' + res.currentShort + ')');
                             }
-                        }).catch(() => {
-                            showToast('ไม่สามารถตรวจสอบอัปเดตได้');
+                        }).catch((err) => {
+                            showToast('ไม่สามารถตรวจสอบอัปเดตได้' + (err ? ': ' + err : ''));
                         });
                     }
                 }

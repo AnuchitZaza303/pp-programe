@@ -48,5 +48,20 @@ fn main() {
         println!("cargo:rerun-if-changed=../.git/{head_ref}");
     }
 
-    tauri_build::build()
+    let attrs = tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "window_action",
+            "confirm_close_response",
+            "show_modal_window",
+            "set_zoom",
+            "get_app_version",
+            "get_pending_update",
+            "dismiss_update_modal",
+            "open_update_modal",
+            "check_update",
+            "start_update_download",
+            "retry_connection",
+        ]),
+    );
+    tauri_build::try_build(attrs).expect("failed to run tauri-build");
 }

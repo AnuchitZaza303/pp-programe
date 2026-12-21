@@ -12,6 +12,17 @@
     "core:window:allow-unmaximize",
     "core:window:allow-toggle-maximize",
     "core:window:allow-close",
-    "core:event:default"
+    "core:event:default",
+    "allow-window-action",
+    "allow-confirm-close-response",
+    "allow-show-modal-window",
+    "allow-set-zoom",
+    "allow-get-app-version",
+    "allow-get-pending-update",
+    "allow-dismiss-update-modal",
+    "allow-open-update-modal",
+    "allow-check-update",
+    "allow-start-update-download",
+    "allow-retry-connection"
   ]
 }

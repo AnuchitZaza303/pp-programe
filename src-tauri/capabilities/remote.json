@@ -5,10 +5,15 @@
   "windows": ["main"],
   "webviews": ["content"],
   "remote": {
-    "urls": ["https://excellent.anuchit303.com/*"]
+    "urls": [
+      "https://excellent.anuchit303.com",
+      "https://excellent.anuchit303.com/*"
+    ]
   },
   "permissions": [
     "core:default",
-    "core:event:default"
+    "core:event:default",
+    "allow-check-update",
+    "allow-set-zoom"
   ]
 }

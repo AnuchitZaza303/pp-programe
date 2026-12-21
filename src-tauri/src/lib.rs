@@ -84,7 +84,7 @@ fn show_confirm_quit(app: &AppHandle) {
                 WebviewUrl::App("confirm-quit.html".into()),
             )
             .title("ยืนยันการปิดแอปพลิเคชัน")
-            .inner_size(420.0, 380.0)
+            .inner_size(480.0, 340.0)
             .resizable(false)
             .decorations(false)
             .transparent(true)
@@ -127,7 +127,7 @@ fn show_confirm_update(app: &AppHandle) {
                 WebviewUrl::App("confirm-update.html".into()),
             )
             .title("พบอัปเดตใหม่ — PairployHRMS")
-            .inner_size(450.0, 440.0)
+            .inner_size(490.0, 440.0)
             .resizable(false)
             .decorations(false)
             .transparent(true)
