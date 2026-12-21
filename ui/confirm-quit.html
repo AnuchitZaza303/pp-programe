@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>Confirm Close</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: transparent;
+            --surface-color: rgba(30, 41, 59, 0.96);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --danger-color: #ef4444;
+            --danger-hover: #dc2626;
+            --cancel-bg: rgba(255, 255, 255, 0.1);
+            --cancel-hover: rgba(255, 255, 255, 0.2);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
+
+        body {
+            font-family: 'Sarabun', system-ui, sans-serif;
+            background: transparent;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: var(--text-primary);
+        }
+
+        .modal-container {
+            width: 90%;
+            max-width: 380px;
+            background: var(--surface-color);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 24px;
+            padding: 36px 28px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            opacity: 0;
+            transform: scale(0.9);
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.85) translateY(16px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .icon-container {
+            width: 72px;
+            height: 72px;
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(220, 38, 38, 0.05));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.2);
+            animation: pulse 2s infinite;
+            pointer-events: none;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            70% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+
+        .icon-container svg {
+            width: 32px;
+            height: 32px;
+            color: var(--danger-color);
+        }
+
+        h2 {
+            font-size: 23px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            letter-spacing: 0.3px;
+            pointer-events: none;
+        }
+
+        p {
+            font-size: 16px;
+            color: var(--text-secondary);
+            margin-bottom: 30px;
+            line-height: 1.5;
+            pointer-events: none;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+
+        button {
+            font-family: 'Sarabun', system-ui, sans-serif;
+            border: none;
+            padding: 13px 20px;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            outline: none;
+        }
+
+        button svg {
+            width: 16px;
+            height: 16px;
+            pointer-events: none;
+        }
+
+        .btn-cancel {
+            background: var(--cancel-bg);
+            color: var(--text-primary);
+        }
+
+        .btn-cancel:hover {
+            background: var(--cancel-hover);
+        }
+
+        .btn-cancel:focus-visible {
+            box-shadow: 0 0 0 2px var(--cancel-hover);
+        }
+
+        .btn-confirm {
+            background: var(--danger-color);
+            color: white;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        .btn-confirm:hover {
+            background: var(--danger-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(239, 68, 68, 0.4);
+        }
+
+        .btn-confirm:focus-visible {
+            box-shadow: 0 0 0 2px var(--danger-hover), 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+
+        .btn-confirm:active, .btn-cancel:active {
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <div class="modal-container" data-tauri-drag-region>
+        <div class="icon-container">
+            <svg fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+                <line x1="12" y1="2" x2="12" y2="12"></line>
+            </svg>
+        </div>
+        <h2>ยืนยันการปิดแอปพลิเคชัน</h2>
+        <p>คุณต้องการปิดแอปพลิเคชันนี้หรือไม่?</p>
+        <div class="actions">
+            <button class="btn-cancel" id="btn-cancel" tabindex="2">
+                <svg fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+                ยกเลิก
+            </button>
+            <button class="btn-confirm" id="btn-confirm" tabindex="1">
+                <svg fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" viewBox="0 0 24 24">
+                    <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+                    <line x1="12" y1="2" x2="12" y2="12"></line>
+                </svg>
+                ยืนยันปิด
+            </button>
+        </div>
+    </div>
+    <script>
+        const { invoke } = window.__TAURI__.core;
+
+        document.getElementById('btn-cancel').addEventListener('click', () => {
+            invoke('confirm_close_response', { confirm: false });
+        });
+
+        document.getElementById('btn-confirm').addEventListener('click', () => {
+            invoke('confirm_close_response', { confirm: true });
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                invoke('confirm_close_response', { confirm: false });
+            } else if (e.key === 'Enter' && document.activeElement === document.body) {
+                invoke('confirm_close_response', { confirm: true });
+            }
+        });
+
+        window.onload = () => {
+            document.getElementById('btn-cancel').focus();
+        };
+    </script>
+</body>
+</html>

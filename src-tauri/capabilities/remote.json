@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "remote-webapp",
+  "description": "Allow PairployHRMS web app inside content webview to use Tauri IPC",
+  "windows": ["main"],
+  "webviews": ["content"],
+  "remote": {
+    "urls": ["https://excellent.anuchit303.com/*"]
+  },
+  "permissions": [
+    "core:default",
+    "core:event:default"
+  ]
+}

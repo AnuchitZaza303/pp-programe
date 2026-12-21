@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <title>PairployHRMS</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100%;
+            height: 38px;
+            background-color: #1e293b;
+            color: #f8fafc;
+            font-family: 'Sarabun', system-ui, -apple-system, sans-serif;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        #titlebar {
+            width: 100%;
+            height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-left: 16px;
+            padding-right: 0;
+            background: #1e293b;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 999999;
+        }
+        .titlebar-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            color: #cbd5e1;
+            flex: 1;
+            height: 100%;
+            cursor: default;
+        }
+        .titlebar-left img {
+            width: 18px;
+            height: 18px;
+            border-radius: 4px;
+            object-fit: cover;
+            flex-shrink: 0;
+            pointer-events: none;
+        }
+        .titlebar-left span {
+            pointer-events: none;
+        }
+        .titlebar-controls {
+            display: flex;
+            align-items: center;
+            height: 100%;
+        }
+        .control-btn {
+            width: 46px;
+            height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            border: none;
+            color: #94a3b8;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            outline: none;
+        }
+        .control-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #ffffff;
+        }
+        .control-btn:active {
+            background: rgba(255, 255, 255, 0.15);
+        }
+        .control-btn.btn-close:hover {
+            background: #ef4444;
+            color: #ffffff;
+        }
+        .control-btn.btn-close:active {
+            background: #dc2626;
+        }
+        .control-btn svg {
+            width: 12px;
+            height: 12px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="titlebar">
+        <div class="titlebar-left" data-tauri-drag-region>
+            <img src="icon.jpg" alt="Logo">
+            <span>PairployHRMS</span>
+        </div>
+        <div class="titlebar-controls">
+            <button class="control-btn" id="btn-minimize" title="ย่อหน้าต่าง">
+                <svg viewBox="0 0 12 12"><rect width="10" height="1.2" x="1" y="6" fill="currentColor"/></svg>
+            </button>
+            <button class="control-btn" id="btn-maximize" title="ขยายหน้าต่าง">
+                <svg id="icon-max" viewBox="0 0 12 12"><rect width="9" height="9" x="1.5" y="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+            </button>
+            <button class="control-btn btn-close" id="btn-close" title="ปิดโปรแกรม">
+                <svg viewBox="0 0 12 12"><path d="M2 2L10 10M10 2L2 10" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const { invoke } = window.__TAURI__.core;
+        const { listen } = window.__TAURI__.event;
+
+        const btnMin = document.getElementById('btn-minimize');
+        const btnMax = document.getElementById('btn-maximize');
+        const btnClose = document.getElementById('btn-close');
+        const iconMax = document.getElementById('icon-max');
+
+        btnMin.addEventListener('click', () => invoke('window_action', { action: 'minimize' }));
+        btnMax.addEventListener('click', () => invoke('window_action', { action: 'maximize' }));
+        btnClose.addEventListener('click', () => invoke('window_action', { action: 'close' }));
+
+        // ดับเบิ้ลคลิกที่ Titlebar เพื่อขยาย / ย่อขนาดหน้าต่าง
+        document.getElementById('titlebar').addEventListener('dblclick', (e) => {
+            if (!e.target.closest('.titlebar-controls')) {
+                invoke('window_action', { action: 'maximize' });
+            }
+        });
+
+        listen('window-maximized-state', (event) => {
+            if (event.payload) {
+                iconMax.innerHTML = '<rect width="7" height="7" x="3.5" y="1.5" fill="none" stroke="currentColor" stroke-width="1"/><rect width="7" height="7" x="1.5" y="3.5" fill="none" stroke="currentColor" stroke-width="1"/>';
+            } else {
+                iconMax.innerHTML = '<rect width="9" height="9" x="1.5" y="1.5" fill="none" stroke="currentColor" stroke-width="1.2"/>';
+            }
+        });
+    </script>
+</body>
+</html>

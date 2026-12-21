@@ -1,0 +1,20 @@
+{
+  "name": "pairploy-hrms",
+  "version": "1.4.0",
+  "description": "System by AnuchitZ",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "start": "tauri dev",
+    "build:win": "tauri build --target x86_64-pc-windows-msvc",
+    "build:mac": "tauri build",
+    "build:all": "tauri build",
+    "icon": "tauri icon build/icon.png"
+  },
+  "keywords": [],
+  "author": "AnuchitZ",
+  "license": "ISC",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}
