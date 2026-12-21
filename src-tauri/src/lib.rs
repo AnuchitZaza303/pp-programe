@@ -40,7 +40,7 @@ fn spawn_update_checker(app: AppHandle) {
                                 *last = Some(commit_key);
                                 should_popup = true;
                             }
-                        }
+                        };
                     }
 
                     let _ = app.emit("update-available", &latest);
