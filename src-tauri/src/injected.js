@@ -93,6 +93,23 @@
             ::-webkit-scrollbar-corner {
                 background: transparent;
             }
+
+            /* เร่งความเร็วการพิมพ์: ตัดเอฟเฟกต์ที่บังคับให้ WebView2 แปลงหน้าเป็นรูปภาพขนาดใหญ่ */
+            @media print {
+                #custom-app-context-menu,
+                #pairploy-zoom-toast {
+                    display: none !important;
+                }
+                *, *::before, *::after {
+                    backdrop-filter: none !important;
+                    -webkit-backdrop-filter: none !important;
+                    filter: none !important;
+                    box-shadow: none !important;
+                    text-shadow: none !important;
+                    animation: none !important;
+                    transition: none !important;
+                }
+            }
         `;
         (document.head || document.documentElement).appendChild(styleEl);
     };
@@ -424,8 +441,10 @@
                     renderMenu();
                     return;
                 } else if (action === 'print') {
-                    closeMenu();
-                    setTimeout(() => originalPrint(), 160);
+                    menuEl.classList.remove('show');
+                    menuEl.style.display = 'none';
+                    isMenuOpen = false;
+                    requestAnimationFrame(() => originalPrint());
                     return;
                 } else if (action === 'reload') {
                     location.reload();
