@@ -56,8 +56,42 @@
             flex-shrink: 0;
             pointer-events: none;
         }
-        .titlebar-left span {
+        .titlebar-left span.app-title {
             pointer-events: none;
+        }
+        .version-badge {
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-size: 11px;
+            color: #64748b;
+            background: rgba(15, 23, 42, 0.5);
+            padding: 1px 7px;
+            border-radius: 999px;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            pointer-events: none;
+        }
+        .update-btn {
+            display: none;
+            align-items: center;
+            gap: 5px;
+            height: 24px;
+            padding: 0 10px;
+            margin-right: 8px;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+            border-radius: 999px;
+            background: rgba(14, 165, 233, 0.18);
+            color: #38bdf8;
+            font-family: 'Sarabun', system-ui, sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .update-btn.show {
+            display: inline-flex;
+        }
+        .update-btn:hover {
+            background: rgba(14, 165, 233, 0.32);
+            color: #e0f2fe;
         }
         .titlebar-controls {
             display: flex;
@@ -102,9 +136,14 @@
     <div id="titlebar">
         <div class="titlebar-left" data-tauri-drag-region>
             <img src="icon.jpg" alt="Logo">
-            <span>PairployHRMS</span>
+            <span class="app-title">PairployHRMS</span>
+            <span class="version-badge" id="version-badge"></span>
         </div>
         <div class="titlebar-controls">
+            <button class="update-btn" id="btn-update" title="มีอัปเดตใหม่พร้อมติดตั้ง">
+                <span>อัปเดต</span>
+                <span id="update-ver"></span>
+            </button>
             <button class="control-btn" id="btn-minimize" title="ย่อหน้าต่าง">
                 <svg viewBox="0 0 12 12"><rect width="10" height="1.2" x="1" y="6" fill="currentColor"/></svg>
             </button>
@@ -124,8 +163,31 @@
         const btnMin = document.getElementById('btn-minimize');
         const btnMax = document.getElementById('btn-maximize');
         const btnClose = document.getElementById('btn-close');
+        const btnUpdate = document.getElementById('btn-update');
+        const updateVer = document.getElementById('update-ver');
+        const versionBadge = document.getElementById('version-badge');
         const iconMax = document.getElementById('icon-max');
 
+        invoke('get_app_version').then((info) => {
+            if (info && info.shortCommit && info.shortCommit !== 'unknown') {
+                versionBadge.textContent = '#' + info.shortCommit;
+            }
+        }).catch(() => {});
+
+        const showUpdatePill = (info) => {
+            if (!info) return;
+            const label = info.shortCommit || (info.commit ? info.commit.slice(0, 7) : '');
+            updateVer.textContent = label ? '#' + label : '';
+            btnUpdate.classList.add('show');
+        };
+
+        invoke('get_pending_update').then((pending) => {
+            if (pending) showUpdatePill(pending);
+        }).catch(() => {});
+
+        listen('update-available', (event) => showUpdatePill(event.payload));
+
+        btnUpdate.addEventListener('click', () => invoke('open_update_modal'));
         btnMin.addEventListener('click', () => invoke('window_action', { action: 'minimize' }));
         btnMax.addEventListener('click', () => invoke('window_action', { action: 'maximize' }));
         btnClose.addEventListener('click', () => invoke('window_action', { action: 'close' }));

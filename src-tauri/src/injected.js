@@ -97,7 +97,7 @@
         (document.head || document.documentElement).appendChild(styleEl);
     };
 
-    const showZoomToast = (percent) => {
+    const showToast = (text) => {
         let toast = document.getElementById('pairploy-zoom-toast');
         if (!toast) {
             toast = document.createElement('div');
@@ -121,15 +121,17 @@
             ].join(';');
             document.body.appendChild(toast);
         }
-        toast.innerText = 'ซูมหน้าจอ: ' + percent + '%';
+        toast.innerText = text;
         toast.style.opacity = '1';
         toast.style.transform = 'translateX(-50%) translateY(0)';
         if (window.__zoomToastTimeout) clearTimeout(window.__zoomToastTimeout);
         window.__zoomToastTimeout = setTimeout(() => {
             toast.style.opacity = '0';
             toast.style.transform = 'translateX(-50%) translateY(10px)';
-        }, 2000);
+        }, 2200);
     };
+
+    const showZoomToast = (percent) => showToast('ซูมหน้าจอ: ' + percent + '%');
 
     const applyZoom = (newZoom) => {
         currentZoom = Math.max(25, Math.min(300, Math.round(newZoom)));
@@ -307,7 +309,8 @@
             zoomOut: '<svg class="context-menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM13 10H7"></path></svg>',
             resetZoom: '<svg class="context-menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path></svg>',
             reload: '<svg class="context-menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>',
-            print: '<svg class="context-menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>'
+            print: '<svg class="context-menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>',
+            update: '<svg class="context-menu-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>'
         };
 
         const renderMenu = () => {
@@ -353,6 +356,10 @@
                 <div class="context-menu-item" data-action="reload">
                     <div class="context-menu-label">${icons.reload} โหลดใหม่ (Reload)</div>
                     <span class="shortcut">Ctrl+R</span>
+                </div>
+                <div class="context-menu-separator"></div>
+                <div class="context-menu-item" data-action="check-update">
+                    <div class="context-menu-label">${icons.update} ตรวจสอบอัปเดต</div>
                 </div>
             `;
         };
@@ -422,6 +429,21 @@
                     return;
                 } else if (action === 'reload') {
                     location.reload();
+                } else if (action === 'check-update') {
+                    const core = tauriCore();
+                    if (core) {
+                        showToast('กำลังตรวจสอบอัปเดต...');
+                        core.invoke('check_update', { openIfFound: true }).then((res) => {
+                            if (!res) return;
+                            if (res.error) {
+                                showToast(res.error);
+                            } else if (!res.updateAvailable) {
+                                showToast('คุณใช้เวอร์ชันล่าสุดแล้ว (#' + res.currentShort + ')');
+                            }
+                        }).catch(() => {
+                            showToast('ไม่สามารถตรวจสอบอัปเดตได้');
+                        });
+                    }
                 }
             }
             closeMenu();

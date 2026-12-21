@@ -1,9 +1,13 @@
+mod updater;
+
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{
     webview::WebviewBuilder, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State,
     WebviewUrl, WebviewWindowBuilder, WindowBuilder, WindowEvent,
 };
+use updater::{AppVersionInfo, UpdateCheckResult, UpdateInfo};
 
 const APP_URL: &str = "https://excellent.anuchit303.com/";
 const USER_AGENT: &str = "PairployHRMS-DesktopApp/1.0";
@@ -12,6 +16,7 @@ const INJECTED_JS: &str = include_str!("injected.js");
 
 struct AppState {
     is_quitting: AtomicBool,
+    pending_update: Mutex<Option<UpdateInfo>>,
 }
 
 async fn check_online() -> bool {
@@ -76,6 +81,30 @@ fn show_confirm_quit(app: &AppHandle) {
     });
 }
 
+fn show_confirm_update(app: &AppHandle) {
+    if let Some(existing) = app.get_webview_window("confirm-update") {
+        let _ = existing.set_focus();
+        return;
+    }
+
+    let app_clone = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let _ = WebviewWindowBuilder::new(
+            &app_clone,
+            "confirm-update",
+            WebviewUrl::App("confirm-update.html".into()),
+        )
+        .title("พบอัปเดตใหม่ — PairployHRMS")
+        .inner_size(450.0, 440.0)
+        .resizable(false)
+        .decorations(false)
+        .transparent(true)
+        .always_on_top(true)
+        .center()
+        .build();
+    });
+}
+
 #[tauri::command]
 fn window_action(app: AppHandle, action: String) {
     if let Some(win) = app.get_window("main") {
@@ -116,6 +145,61 @@ fn set_zoom(app: AppHandle, factor: f64) {
     if let Some(content) = app.get_webview("content") {
         let _ = content.set_zoom(clamped);
     }
+}
+
+#[tauri::command]
+fn get_app_version() -> AppVersionInfo {
+    updater::get_version_info()
+}
+
+#[tauri::command]
+fn get_pending_update(state: State<'_, AppState>) -> Option<UpdateInfo> {
+    state.pending_update.lock().ok().and_then(|g| g.clone())
+}
+
+#[tauri::command]
+fn dismiss_update_modal(app: AppHandle) {
+    if let Some(modal) = app.get_webview_window("confirm-update") {
+        let _ = modal.close();
+    }
+}
+
+#[tauri::command]
+fn open_update_modal(app: AppHandle) {
+    show_confirm_update(&app);
+}
+
+#[tauri::command]
+async fn check_update(app: AppHandle, state: State<'_, AppState>, open_if_found: Option<bool>) -> Result<UpdateCheckResult, String> {
+    let result = updater::check_for_updates().await;
+    if result.update_available {
+        if let Some(ref latest) = result.latest {
+            if let Ok(mut guard) = state.pending_update.lock() {
+                *guard = Some(latest.clone());
+            }
+            let _ = app.emit("update-available", latest);
+            if open_if_found.unwrap_or(false) {
+                show_confirm_update(&app);
+            }
+        }
+    }
+    Ok(result)
+}
+
+#[tauri::command]
+async fn start_update_download(app: AppHandle, state: State<'_, AppState>) -> Result<(), String> {
+    let info = state
+        .pending_update
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+        .ok_or_else(|| "ไม่พบข้อมูลเวอร์ชันใหม่".to_string())?;
+
+    updater::download_and_launch_installer(&app, &info).await?;
+
+    state.is_quitting.store(true, Ordering::SeqCst);
+    app.exit(0);
+    Ok(())
 }
 
 #[tauri::command]
@@ -197,6 +281,7 @@ fn build_main_window(app: &AppHandle, is_online: bool) -> tauri::Result<()> {
 pub fn run() {
     let app_state = AppState {
         is_quitting: AtomicBool::new(false),
+        pending_update: Mutex::new(None),
     };
 
     let mut builder = tauri::Builder::default();
@@ -218,6 +303,12 @@ pub fn run() {
             window_action,
             confirm_close_response,
             set_zoom,
+            get_app_version,
+            get_pending_update,
+            dismiss_update_modal,
+            open_update_modal,
+            check_update,
+            start_update_download,
             retry_connection,
         ])
         .setup(|app| {
@@ -247,7 +338,7 @@ pub fn run() {
                     let _ = handle.emit("splash-message", "ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้...");
                 }
 
-                tokio::time::sleep(Duration::from_millis(600)).await;
+                tokio::time::sleep(Duration::from_millis(500)).await;
 
                 let main_handle = handle.clone();
                 let _ = handle.run_on_main_thread(move || {
@@ -258,6 +349,21 @@ pub fn run() {
                         let _ = splash.close();
                     }
                 });
+
+                // ตรวจสอบอัปเดตตามรหัส Git Commit หลังเข้าหน้าหลัก
+                if is_online {
+                    let update_res = updater::check_for_updates().await;
+                    if update_res.update_available {
+                        if let Some(latest) = update_res.latest {
+                            let state = handle.state::<AppState>();
+                            if let Ok(mut guard) = state.pending_update.lock() {
+                                *guard = Some(latest.clone());
+                            }
+                            let _ = handle.emit("update-available", &latest);
+                            show_confirm_update(&handle);
+                        }
+                    }
+                }
             });
 
             Ok(())

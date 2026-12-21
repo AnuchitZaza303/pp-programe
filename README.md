@@ -286,6 +286,12 @@ npm run icon
 | `confirm_close_response` | `{ confirm: bool }` | รับผลลัพธ์จากกล่องยืนยันการปิดโปรแกรม |
 | `set_zoom` | `{ factor: f64 }` | ปรับระดับการซูมของหน้าเว็บหลัก (`0.25` – `3.0`) |
 | `retry_connection` | `()` → `bool` | ตรวจสอบการเชื่อมต่อใหม่และโหลดหน้าเว็บหลักหากออนไลน์ |
+| `get_app_version` | `()` → `AppVersionInfo` | คืนค่า `commit`, `shortCommit`, `message` ของเวอร์ชันที่ติดตั้งอยู่ |
+| `check_update` | `{ openIfFound?: bool }` | ตรวจสอบ `version.json` เทียบกับ commit ของแอป |
+| `get_pending_update` | `()` → `UpdateInfo \| null` | ดึงรายละเอียดอัปเดตล่าสุดที่รอติดตั้ง |
+| `open_update_modal` | `()` | เปิดหน้าต่างยืนยันการอัปเดต |
+| `dismiss_update_modal` | `()` | ปิดหน้าต่างยืนยันการอัปเดตชั่วคราว |
+| `start_update_download` | `()` | ดาวน์โหลด ตรวจ SHA256 ติดตั้งแบบเงียบ (`/S`) และเปิดแอปใหม่ |
 
 </details>
 
@@ -364,7 +370,7 @@ cargo clean
   - ปรับปรุงปุ่ม *ลองเชื่อมต่อใหม่* ในหน้า Offline ให้ตรวจสอบและนำทางกลับหน้าเว็บหลักอัตโนมัติ
 
 > [!NOTE]
-> ระบบ Auto-Updater ถูกเว้นไว้ก่อนในเวอร์ชันนี้ หากต้องการเปิดใช้ในอนาคต สามารถเพิ่ม `tauri-plugin-updater` พร้อมสร้าง signing key และไฟล์ `latest.json` บนเซิร์ฟเวอร์อัปเดตได้ครับ
+> ระบบ Auto-Updater ใช้รหัส **Git Commit Short SHA** (เช่น `#42e3c13`) เป็นเลขเวอร์ชัน และทำงานอัตโนมัติผ่าน **GitHub Actions** (`.github/workflows/release.yml`) เมื่อ `push` ขึ้น `main` ระบบจะ build Windows `.exe` สร้าง `version.json` (พร้อม SHA256) และปล่อยขึ้น **GitHub Releases (`latest`)** อัตโนมัติ จากนั้นแอปจะตรวจสอบจาก `https://github.com/AnuchitZaza303/pp-programe/releases/latest/download/version.json` และอัปเดตให้อัตโนมัติโดยไม่ต้องตั้งค่า Secret หรือเซิร์ฟเวอร์แยกครับ
 
 ---
 
