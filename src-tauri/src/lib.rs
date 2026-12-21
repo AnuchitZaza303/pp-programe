@@ -29,7 +29,8 @@ fn spawn_update_checker(app: AppHandle) {
             if update_res.update_available {
                 if let Some(latest) = update_res.latest {
                     let commit_key = latest.commit.trim().to_ascii_lowercase();
-                    let should_popup = {
+                    let mut should_popup = false;
+                    {
                         let state = app.state::<AppState>();
                         if let Ok(mut pending) = state.pending_update.lock() {
                             *pending = Some(latest.clone());
@@ -37,14 +38,10 @@ fn spawn_update_checker(app: AppHandle) {
                         if let Ok(mut last) = state.last_prompted_commit.lock() {
                             if last.as_deref() != Some(commit_key.as_str()) {
                                 *last = Some(commit_key);
-                                true
-                            } else {
-                                false
+                                should_popup = true;
                             }
-                        } else {
-                            false
                         }
-                    };
+                    }
 
                     let _ = app.emit("update-available", &latest);
                     if should_popup {
