@@ -59,50 +59,98 @@ fn update_child_bounds(window: &tauri::Window) {
 
 fn show_confirm_quit(app: &AppHandle) {
     if let Some(existing) = app.get_webview_window("confirm-quit") {
+        let _ = existing.center();
+        let _ = existing.show();
         let _ = existing.set_focus();
         return;
     }
 
+    // สร้างหน้าต่างนอก IPC / WM_CLOSE callback เพื่อป้องกัน WebView2 deadlock (หน้าต่างขาวค้าง)
     let app_clone = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        let _ = WebviewWindowBuilder::new(
-            &app_clone,
-            "confirm-quit",
-            WebviewUrl::App("confirm-quit.html".into()),
-        )
-        .title("ยืนยันการปิดแอปพลิเคชัน")
-        .inner_size(420.0, 380.0)
-        .resizable(false)
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .center()
-        .build();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(16)).await;
+        let main_handle = app_clone.clone();
+        let _ = app_clone.run_on_main_thread(move || {
+            if let Some(existing) = main_handle.get_webview_window("confirm-quit") {
+                let _ = existing.center();
+                let _ = existing.show();
+                let _ = existing.set_focus();
+                return;
+            }
+
+            let builder = WebviewWindowBuilder::new(
+                &main_handle,
+                "confirm-quit",
+                WebviewUrl::App("confirm-quit.html".into()),
+            )
+            .title("ยืนยันการปิดแอปพลิเคชัน")
+            .inner_size(420.0, 380.0)
+            .resizable(false)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .always_on_top(true)
+            .center()
+            .visible(false);
+
+            #[cfg(target_os = "windows")]
+            let builder = builder.no_redirection_bitmap(true);
+
+            let _ = builder.build();
+        });
     });
 }
 
 fn show_confirm_update(app: &AppHandle) {
     if let Some(existing) = app.get_webview_window("confirm-update") {
+        let _ = existing.center();
+        let _ = existing.show();
         let _ = existing.set_focus();
         return;
     }
 
     let app_clone = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        let _ = WebviewWindowBuilder::new(
-            &app_clone,
-            "confirm-update",
-            WebviewUrl::App("confirm-update.html".into()),
-        )
-        .title("พบอัปเดตใหม่ — PairployHRMS")
-        .inner_size(450.0, 440.0)
-        .resizable(false)
-        .decorations(false)
-        .transparent(true)
-        .always_on_top(true)
-        .center()
-        .build();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(16)).await;
+        let main_handle = app_clone.clone();
+        let _ = app_clone.run_on_main_thread(move || {
+            if let Some(existing) = main_handle.get_webview_window("confirm-update") {
+                let _ = existing.center();
+                let _ = existing.show();
+                let _ = existing.set_focus();
+                return;
+            }
+
+            let builder = WebviewWindowBuilder::new(
+                &main_handle,
+                "confirm-update",
+                WebviewUrl::App("confirm-update.html".into()),
+            )
+            .title("พบอัปเดตใหม่ — PairployHRMS")
+            .inner_size(450.0, 440.0)
+            .resizable(false)
+            .decorations(false)
+            .transparent(true)
+            .shadow(false)
+            .always_on_top(true)
+            .center()
+            .visible(false);
+
+            #[cfg(target_os = "windows")]
+            let builder = builder.no_redirection_bitmap(true);
+
+            let _ = builder.build();
+        });
     });
+}
+
+#[tauri::command]
+fn show_modal_window(app: AppHandle, label: String) {
+    if let Some(win) = app.get_webview_window(&label) {
+        let _ = win.center();
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
 }
 
 #[tauri::command]
@@ -131,7 +179,11 @@ fn window_action(app: AppHandle, action: String) {
 #[tauri::command]
 fn confirm_close_response(app: AppHandle, state: State<'_, AppState>, confirm: bool) {
     if let Some(modal) = app.get_webview_window("confirm-quit") {
-        let _ = modal.close();
+        if confirm {
+            let _ = modal.close();
+        } else {
+            let _ = modal.hide();
+        }
     }
     if confirm {
         state.is_quitting.store(true, Ordering::SeqCst);
@@ -160,7 +212,7 @@ fn get_pending_update(state: State<'_, AppState>) -> Option<UpdateInfo> {
 #[tauri::command]
 fn dismiss_update_modal(app: AppHandle) {
     if let Some(modal) = app.get_webview_window("confirm-update") {
-        let _ = modal.close();
+        let _ = modal.hide();
     }
 }
 
@@ -302,6 +354,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             window_action,
             confirm_close_response,
+            show_modal_window,
             set_zoom,
             get_app_version,
             get_pending_update,
@@ -313,7 +366,7 @@ pub fn run() {
         ])
         .setup(|app| {
             // สร้างหน้าจอ Splash Screen
-            let _splash = WebviewWindowBuilder::new(
+            let splash_builder = WebviewWindowBuilder::new(
                 app,
                 "splash",
                 WebviewUrl::App("splash.html".into()),
@@ -322,10 +375,15 @@ pub fn run() {
             .inner_size(400.0, 500.0)
             .decorations(false)
             .transparent(true)
+            .shadow(false)
             .always_on_top(true)
             .resizable(false)
-            .center()
-            .build()?;
+            .center();
+
+            #[cfg(target_os = "windows")]
+            let splash_builder = splash_builder.no_redirection_bitmap(true);
+
+            let _splash = splash_builder.build()?;
 
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {

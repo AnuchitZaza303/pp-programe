@@ -24,9 +24,10 @@
             -webkit-user-drag: none;
         }
 
-        body {
+        html, body {
             font-family: 'Sarabun', system-ui, sans-serif;
-            background: transparent;
+            background: transparent !important;
+            background-color: transparent !important;
             height: 100vh;
             display: flex;
             align-items: center;
@@ -46,13 +47,13 @@
             padding: 36px 28px;
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
             text-align: center;
-            animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-            opacity: 0;
-            transform: scale(0.9);
+            animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            opacity: 1;
+            transform: scale(1);
         }
 
         @keyframes popIn {
-            0% { opacity: 0; transform: scale(0.85) translateY(16px); }
+            0% { opacity: 0.85; transform: scale(0.94) translateY(8px); }
             100% { opacity: 1; transform: scale(1) translateY(0); }
         }
 
@@ -208,9 +209,20 @@
             }
         });
 
-        window.onload = () => {
-            document.getElementById('btn-cancel').focus();
+        const showSelf = () => {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    invoke('show_modal_window', { label: 'confirm-quit' }).catch(() => {});
+                    document.getElementById('btn-cancel').focus();
+                });
+            });
         };
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', showSelf);
+        } else {
+            showSelf();
+        }
     </script>
 </body>
 </html>
