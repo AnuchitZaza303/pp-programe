@@ -17,6 +17,45 @@ const INJECTED_JS: &str = include_str!("injected.js");
 struct AppState {
     is_quitting: AtomicBool,
     pending_update: Mutex<Option<UpdateInfo>>,
+    last_prompted_commit: Mutex<Option<String>>,
+}
+
+const UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(120);
+
+fn spawn_update_checker(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        loop {
+            let update_res = updater::check_for_updates().await;
+            if update_res.update_available {
+                if let Some(latest) = update_res.latest {
+                    let commit_key = latest.commit.trim().to_ascii_lowercase();
+                    let should_popup = {
+                        let state = app.state::<AppState>();
+                        if let Ok(mut pending) = state.pending_update.lock() {
+                            *pending = Some(latest.clone());
+                        }
+                        if let Ok(mut last) = state.last_prompted_commit.lock() {
+                            if last.as_deref() != Some(commit_key.as_str()) {
+                                *last = Some(commit_key);
+                                true
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
+                        }
+                    };
+
+                    let _ = app.emit("update-available", &latest);
+                    if should_popup {
+                        show_confirm_update(&app);
+                    }
+                }
+            }
+
+            tokio::time::sleep(UPDATE_CHECK_INTERVAL).await;
+        }
+    });
 }
 
 async fn check_online() -> bool {
@@ -334,6 +373,7 @@ pub fn run() {
     let app_state = AppState {
         is_quitting: AtomicBool::new(false),
         pending_update: Mutex::new(None),
+        last_prompted_commit: Mutex::new(None),
     };
 
     let mut builder = tauri::Builder::default();
@@ -408,20 +448,8 @@ pub fn run() {
                     }
                 });
 
-                // ตรวจสอบอัปเดตตามรหัส Git Commit หลังเข้าหน้าหลัก
-                if is_online {
-                    let update_res = updater::check_for_updates().await;
-                    if update_res.update_available {
-                        if let Some(latest) = update_res.latest {
-                            let state = handle.state::<AppState>();
-                            if let Ok(mut guard) = state.pending_update.lock() {
-                                *guard = Some(latest.clone());
-                            }
-                            let _ = handle.emit("update-available", &latest);
-                            show_confirm_update(&handle);
-                        }
-                    }
-                }
+                // เริ่มตัวเช็กอัปเดตอัตโนมัติ (เช็กทันทีตอนเปิด และเช็กซ้ำทุก 2 นาที)
+                spawn_update_checker(handle.clone());
             });
 
             Ok(())

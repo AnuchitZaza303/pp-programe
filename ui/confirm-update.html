@@ -319,6 +319,10 @@
             }
         }
 
+        listen('update-available', () => {
+            if (!downloading) loadUpdateInfo();
+        });
+
         listen('update-download-progress', (event) => {
             const p = event.payload || {};
             const pct = Math.round(p.percent || 0);
