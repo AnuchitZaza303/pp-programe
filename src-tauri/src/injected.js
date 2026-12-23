@@ -97,7 +97,8 @@
             /* เร่งความเร็วการพิมพ์: ตัดเอฟเฟกต์ที่บังคับให้ WebView2 แปลงหน้าเป็นรูปภาพขนาดใหญ่ */
             @media print {
                 #custom-app-context-menu,
-                #pairploy-zoom-toast {
+                #pairploy-zoom-toast,
+                #pairploy-download-toast {
                     display: none !important;
                 }
                 *, *::before, *::after {
@@ -201,7 +202,90 @@
         });
 
         createCustomContextMenu();
+        bindDownloadListener();
     };
+
+    function showDownloadToast(payload) {
+        if (!payload) return;
+        let box = document.getElementById('pairploy-download-toast');
+        if (!box) {
+            box = document.createElement('div');
+            box.id = 'pairploy-download-toast';
+            box.style.cssText = [
+                'position: fixed',
+                'bottom: 24px',
+                'right: 24px',
+                'max-width: 340px',
+                'background: rgba(15, 23, 42, 0.94)',
+                'color: #f8fafc',
+                'padding: 12px 16px',
+                'border-radius: 14px',
+                'border: 1px solid rgba(255, 255, 255, 0.14)',
+                'font-family: \'Sarabun\', system-ui, -apple-system, sans-serif',
+                'font-size: 13.5px',
+                'z-index: 2147483647',
+                'box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35)',
+                'transition: opacity 0.25s ease, transform 0.25s ease'
+            ].join(';');
+            document.body.appendChild(box);
+        }
+
+        const safeName = (payload.fileName || 'file').replace(/[&<>"']/g, (c) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[c]));
+
+        if (window.__dlToastTimer) clearTimeout(window.__dlToastTimer);
+
+        if (payload.status === 'started') {
+            box.innerHTML = `<div style="font-weight:600;color:#38bdf8;margin-bottom:2px;">กำลังดาวน์โหลดไฟล์...</div><div style="color:#cbd5e1;word-break:break-all;">${safeName}</div>`;
+        } else if (payload.status === 'done') {
+            box.innerHTML = `
+                <div style="font-weight:600;color:#34d399;margin-bottom:3px;">ดาวน์โหลดเสร็จสิ้น</div>
+                <div style="color:#e2e8f0;word-break:break-all;margin-bottom:8px;">${safeName}</div>
+                <div style="display:flex;gap:8px;">
+                    ${payload.canOpen && payload.path ? '<button id="pp-dl-open" style="flex:1;padding:6px 10px;border:none;border-radius:8px;background:#0ea5e9;color:#fff;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;">เปิดไฟล์</button>' : ''}
+                    ${payload.path ? '<button id="pp-dl-reveal" style="flex:1;padding:6px 10px;border:1px solid rgba(255,255,255,0.2);border-radius:8px;background:rgba(255,255,255,0.08);color:#f8fafc;font-family:inherit;font-size:12.5px;cursor:pointer;">เปิดโฟลเดอร์</button>' : ''}
+                    <button id="pp-dl-close" style="padding:6px 10px;border:none;border-radius:8px;background:transparent;color:#94a3b8;font-family:inherit;font-size:12.5px;cursor:pointer;">ปิด</button>
+                </div>
+            `;
+            const core = tauriCore();
+            const openBtn = document.getElementById('pp-dl-open');
+            const revealBtn = document.getElementById('pp-dl-reveal');
+            const closeBtn = document.getElementById('pp-dl-close');
+            if (openBtn && core && payload.path) {
+                openBtn.onclick = () => core.invoke('open_downloaded_file', { path: payload.path }).catch((e) => showToast(String(e)));
+            }
+            if (revealBtn && core && payload.path) {
+                revealBtn.onclick = () => core.invoke('reveal_downloaded_file', { path: payload.path }).catch((e) => showToast(String(e)));
+            }
+            if (closeBtn) {
+                closeBtn.onclick = () => { box.style.opacity = '0'; setTimeout(() => { box.style.display = 'none'; }, 250); };
+            }
+            window.__dlToastTimer = setTimeout(() => {
+                box.style.opacity = '0';
+                setTimeout(() => { box.style.display = 'none'; }, 250);
+            }, 9000);
+        } else {
+            box.innerHTML = `<div style="font-weight:600;color:#f87171;margin-bottom:2px;">ดาวน์โหลดไม่สำเร็จ</div><div style="color:#cbd5e1;word-break:break-all;">${safeName}</div>`;
+            window.__dlToastTimer = setTimeout(() => {
+                box.style.opacity = '0';
+                setTimeout(() => { box.style.display = 'none'; }, 250);
+            }, 5000);
+        }
+
+        box.style.display = 'block';
+        box.style.opacity = '1';
+        box.style.transform = 'translateY(0)';
+    }
+
+    function bindDownloadListener() {
+        const ev = window.__TAURI__ && window.__TAURI__.event ? window.__TAURI__.event : null;
+        if (!ev) {
+            setTimeout(bindDownloadListener, 300);
+            return;
+        }
+        ev.listen('download-status', (event) => showDownloadToast(event.payload)).catch(() => {});
+    }
 
     function createCustomContextMenu() {
         if (document.getElementById('custom-app-context-menu')) return;

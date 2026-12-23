@@ -1,11 +1,14 @@
 mod updater;
 
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
+use serde::Serialize;
 use tauri::{
-    webview::WebviewBuilder, AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State,
-    WebviewUrl, WebviewWindowBuilder, WindowBuilder, WindowEvent,
+    webview::{DownloadEvent, WebviewBuilder},
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewUrl,
+    WebviewWindowBuilder, WindowBuilder, WindowEvent,
 };
 use updater::{AppVersionInfo, UpdateCheckResult, UpdateInfo};
 
@@ -18,6 +21,92 @@ struct AppState {
     is_quitting: AtomicBool,
     pending_update: Mutex<Option<UpdateInfo>>,
     last_prompted_commit: Mutex<Option<String>>,
+    downloaded_files: Mutex<Vec<PathBuf>>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DownloadStatusPayload {
+    status: String,
+    file_name: String,
+    path: Option<String>,
+    can_open: bool,
+}
+
+fn is_safe_open_ext(path: &Path) -> bool {
+    let blocked = [
+        "exe", "bat", "cmd", "ps1", "msi", "vbs", "vbe", "js", "jse", "wsf", "wsh", "scr", "hta",
+        "com", "pif", "reg", "lnk",
+    ];
+    match path.extension().and_then(|e| e.to_str()) {
+        Some(ext) => !blocked.contains(&ext.to_ascii_lowercase().as_str()),
+        None => false,
+    }
+}
+
+fn clean_windows_path(path: &Path) -> PathBuf {
+    let s = path.to_string_lossy();
+    if let Some(stripped) = s.strip_prefix(r"\\?\") {
+        PathBuf::from(stripped)
+    } else {
+        path.to_path_buf()
+    }
+}
+
+fn is_tracked_download(state: &AppState, raw_path: &str) -> Option<PathBuf> {
+    let target = PathBuf::from(raw_path);
+    let canon_target = std::fs::canonicalize(&target).ok()?;
+    let guard = state.downloaded_files.lock().ok()?;
+    let matched = guard
+        .iter()
+        .any(|p| std::fs::canonicalize(p).ok().as_ref() == Some(&canon_target));
+    if matched {
+        Some(clean_windows_path(&canon_target))
+    } else {
+        None
+    }
+}
+
+#[tauri::command]
+fn open_downloaded_file(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let file_path = is_tracked_download(&state, &path)
+        .ok_or_else(|| "ไม่อนุญาตให้เปิดไฟล์นี้".to_string())?;
+    if !is_safe_open_ext(&file_path) {
+        return Err("เพื่อความปลอดภัย กรุณาเปิดไฟล์นี้จากโฟลเดอร์ Downloads ด้วยตนเอง".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .arg(&file_path)
+            .spawn()
+            .map_err(|e| format!("ไม่สามารถเปิดไฟล์ได้: {e}"))?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = file_path;
+        Err("รองรับเฉพาะบน Windows".to_string())
+    }
+}
+
+#[tauri::command]
+fn reveal_downloaded_file(state: State<'_, AppState>, path: String) -> Result<(), String> {
+    let file_path = is_tracked_download(&state, &path)
+        .ok_or_else(|| "ไม่พบไฟล์ในรายการดาวน์โหลด".to_string())?;
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("explorer")
+            .raw_arg(format!("/select,\"{}\"", file_path.display()))
+            .spawn()
+            .map_err(|e| format!("ไม่สามารถเปิดโฟลเดอร์ได้: {e}"))?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = file_path;
+        Err("รองรับเฉพาะบน Windows".to_string())
+    }
 }
 
 const UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(120);
@@ -333,7 +422,68 @@ fn build_main_window(app: &AppHandle, is_online: bool) -> tauri::Result<()> {
     let content_builder = WebviewBuilder::new("content", content_url)
         .user_agent(USER_AGENT)
         .initialization_script(INJECTED_JS)
-        .zoom_hotkeys_enabled(true);
+        .zoom_hotkeys_enabled(true)
+        .on_download(|webview, event| {
+            match event {
+                DownloadEvent::Requested { destination, .. } => {
+                    if let Some(parent) = destination.parent() {
+                        let _ = std::fs::create_dir_all(parent);
+                    }
+                    let file_name = destination
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("file")
+                        .to_string();
+                    let _ = webview.emit(
+                        "download-status",
+                        DownloadStatusPayload {
+                            status: "started".to_string(),
+                            file_name,
+                            path: None,
+                            can_open: false,
+                        },
+                    );
+                }
+                DownloadEvent::Finished { path, success, .. } => {
+                    let file_name = path
+                        .as_ref()
+                        .and_then(|p| p.file_name())
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("file")
+                        .to_string();
+
+                    let (path_str, can_open) = if success {
+                        if let Some(ref p) = path {
+                            let state = webview.state::<AppState>();
+                            if let Ok(mut list) = state.downloaded_files.lock() {
+                                list.push(p.clone());
+                                if list.len() > 50 {
+                                    let drain_count = list.len() - 50;
+                                    list.drain(0..drain_count);
+                                }
+                            };
+                            (Some(p.to_string_lossy().to_string()), is_safe_open_ext(p))
+                        } else {
+                            (None, false)
+                        }
+                    } else {
+                        (None, false)
+                    };
+
+                    let _ = webview.emit(
+                        "download-status",
+                        DownloadStatusPayload {
+                            status: if success { "done" } else { "error" }.to_string(),
+                            file_name,
+                            path: path_str,
+                            can_open,
+                        },
+                    );
+                }
+                _ => {}
+            }
+            true
+        });
 
     let _content = main_win.add_child(
         content_builder,
@@ -371,6 +521,7 @@ pub fn run() {
         is_quitting: AtomicBool::new(false),
         pending_update: Mutex::new(None),
         last_prompted_commit: Mutex::new(None),
+        downloaded_files: Mutex::new(Vec::new()),
     };
 
     let mut builder = tauri::Builder::default();
@@ -400,6 +551,8 @@ pub fn run() {
             check_update,
             start_update_download,
             retry_connection,
+            open_downloaded_file,
+            reveal_downloaded_file,
         ])
         .setup(|app| {
             // สร้างหน้าจอ Splash Screen

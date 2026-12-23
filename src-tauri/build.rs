@@ -61,6 +61,8 @@ fn main() {
             "check_update",
             "start_update_download",
             "retry_connection",
+            "open_downloaded_file",
+            "reveal_downloaded_file",
         ]),
     );
     tauri_build::try_build(attrs).expect("failed to run tauri-build");
